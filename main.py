@@ -2,17 +2,36 @@ import os, random, string, asyncio
 from flask import Flask, request
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+from pymongo import MongoClient
 
 TOKEN = os.getenv("TOKEN")
+MONGO_URL = os.getenv("MONGO_URL")
 BOT_USERNAME = "Mickyram_bot"
 
+# --- MongoDB Connect ---
+client = MongoClient(MONGO_URL)
+db = client["mickyram_db"]
+batches_collection = db["batches"]
+
 app_flask = Flask(__name__)
-batches = {}
 current_batch = []
 batch_mode = False
 
 def make_id():
     return ''.join(random.choices(string.ascii_letters + string.digits, k=8))
+
+def save_batch(sid, files_list):
+    batches_collection.update_one(
+        {"_id": sid},
+        {"$set": {"files": files_list}},
+        upsert=True
+    )
+
+def get_batch(sid):
+    doc = batches_collection.find_one({"_id": sid})
+    if doc:
+        return doc["files"]
+    return None
 
 async def delete_after_5min(context, chat_id, msg_ids):
     await asyncio.sleep(300)  # 5 Min
@@ -21,7 +40,6 @@ async def delete_after_5min(context, chat_id, msg_ids):
             await context.bot.delete_message(chat_id=chat_id, message_id=mid)
         except:
             pass
-    # Delete ayyaka User ki Notification
     try:
         await context.bot.send_message(chat_id=chat_id, text="⏰ 5 Mins ayipoyayi! Ee Files Auto Delete ayyayi!")
     except:
@@ -32,19 +50,16 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Hi! Pic / Video pettu!")
         return
     code = context.args[0]
-    if code in batches:
-        # 1. User ki Notification - Mundhe
+    files = get_batch(code)
+    if files:
         await update.message.reply_text("⚠️ Ee Files 5 Min lo Auto Delete avthayi! Ventane Save chesukondi!")
-
         sent_ids = []
-        for f_type, file_id in batches[code]:
+        for f_type, file_id in files:
             if f_type == "photo":
                 m = await update.message.reply_photo(photo=file_id)
             else:
                 m = await update.message.reply_video(video=file_id)
             sent_ids.append(m.message_id)
-
-        # 2. 5 Min taruvatha Delete + Notification
         asyncio.create_task(delete_after_5min(context, update.effective_chat.id, sent_ids))
     else:
         await update.message.reply_text("Link expired!")
@@ -62,7 +77,7 @@ async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Emi pettaledhu!")
         return
     sid = make_id()
-    batches[sid] = current_batch.copy()
+    save_batch(sid, current_batch.copy())
     link = f"https://t.me/{BOT_USERNAME}?start={sid}"
     await update.message.reply_text(f"Done!\nShort ID: {sid}\nLink: {link}")
     current_batch.clear()
@@ -95,7 +110,7 @@ async def handle_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await msg.reply_text(f"{len(current_batch)} vachayi! Inka pettu, leka /done kottu!")
         return
     sid = make_id()
-    batches[sid] = [[f_type, file_id]]
+    save_batch(sid, [[f_type, file_id]])
     link = f"https://t.me/{BOT_USERNAME}?start={sid}"
     await msg.reply_text(f"Short ID: {sid}\nLink: {link}")
 
