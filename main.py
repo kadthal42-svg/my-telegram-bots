@@ -8,10 +8,10 @@ TOKEN = os.getenv("TOKEN")
 MONGO_URL = os.getenv("MONGO_URL")
 BOT_USERNAME = "Mickyram_bot"
 
-# --- MongoDB Connect ---
 client = MongoClient(MONGO_URL)
 db = client["mickyram_db"]
 batches_collection = db["batches"]
+stats_collection = db["stats"]
 
 app_flask = Flask(__name__)
 current_batch = []
@@ -21,20 +21,28 @@ def make_id():
     return ''.join(random.choices(string.ascii_letters + string.digits, k=8))
 
 def save_batch(sid, files_list):
-    batches_collection.update_one(
-        {"_id": sid},
-        {"$set": {"files": files_list}},
-        upsert=True
-    )
+    batches_collection.update_one({"_id": sid}, {"$set": {"files": files_list}}, upsert=True)
 
 def get_batch(sid):
     doc = batches_collection.find_one({"_id": sid})
-    if doc:
-        return doc["files"]
-    return None
+    return doc["files"] if doc else None
+
+def add_to_total(n=1):
+    # Motham count ni MongoDB lo penchadam
+    doc = stats_collection.find_one_and_update(
+        {"_id": "total_files"},
+        {"$inc": {"count": n}},
+        upsert=True,
+        return_document=True
+    )
+    return doc["count"] if doc else n
+
+def get_total():
+    doc = stats_collection.find_one({"_id": "total_files"})
+    return doc["count"] if doc else 0
 
 async def delete_after_5min(context, chat_id, msg_ids):
-    await asyncio.sleep(300)  # 5 Min
+    await asyncio.sleep(300)
     for mid in msg_ids:
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=mid)
@@ -68,7 +76,8 @@ async def batch_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global batch_mode
     batch_mode = True
     current_batch.clear()
-    await update.message.reply_text("Multiple pettu! Aipoyaka /done kottu!")
+    total = get_total()
+    await update.message.reply_text(f"Multiple pettu! Aipoyaka /done kottu!\nIppati varaku motham: {total} files")
 
 async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global batch_mode
@@ -78,8 +87,10 @@ async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     sid = make_id()
     save_batch(sid, current_batch.copy())
+    batch_count = len(current_batch)
+    total = get_total()
     link = f"https://t.me/{BOT_USERNAME}?start={sid}"
-    await update.message.reply_text(f"Done!\nShort ID: {sid}\nLink: {link}")
+    await update.message.reply_text(f"Done!\nEe batch lo: {batch_count} files\nMotham files: {total}\nShort ID: {sid}\nLink: {link}")
     current_batch.clear()
     batch_mode = False
 
@@ -107,12 +118,14 @@ async def handle_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global batch_mode
     if batch_mode:
         current_batch.append([f_type, file_id])
-        await msg.reply_text(f"{len(current_batch)} vachayi! Inka pettu, leka /done kottu!")
+        add_to_total(1)
+        # Ikkada reply ivvadam ledu - silent ga save avuthundhi
         return
     sid = make_id()
     save_batch(sid, [[f_type, file_id]])
+    total = add_to_total(1)
     link = f"https://t.me/{BOT_USERNAME}?start={sid}"
-    await msg.reply_text(f"Short ID: {sid}\nLink: {link}")
+    await msg.reply_text(f"Short ID: {sid}\nLink: {link}\nMotham files: {total}")
 
 app_bot = Application.builder().token(TOKEN).build()
 app_bot.add_handler(CommandHandler("start", start))
