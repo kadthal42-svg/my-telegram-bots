@@ -82,21 +82,21 @@ async def batch_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     current_batch_code = make_id()
     total = get_total()
     await update.message.reply_text(f"Multiple pettu! Aipoyaka /done kottu!\nIppati varaku motham files: {total}\nBatch ID: {current_batch_code}")
-    
+
 async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        global batch_mode, current_batch, current_batch_code
+    global batch_mode, current_batch, current_batch_code
+    if not batch_mode:
+        await update.message.reply_text("Batch mode lo levu!")
+        return
     if not current_batch:
         batch_mode = False
         await update.message.reply_text("Emi pettaledhu!")
         return
-    sid = current_batch_code
-    save_batch(sid, current_batch.copy())
-    batch_count = len(current_batch)
-    total = get_total()
-    link = f"https://t.me/{BOT_USERNAME}?start={sid}"
-    await update.message.reply_text(f"Done!\nEe batch lo: {batch_count} files\nMotham files: {total}\nShort ID: {sid}\nLink: {link}")
-    current_batch.clear()
     batch_mode = False
+    sid = current_batch_code
+    save_batch(sid, current_batch)
+    total = get_total()
+    await update.message.reply_text(f"Batch Done!\nOkate ID: /start {sid}\nEe batch lo: {len(current_batch)} files\nMotham files: {total}")
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global batch_mode, current_batch, current_batch_code
