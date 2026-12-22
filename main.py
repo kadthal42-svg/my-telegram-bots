@@ -97,7 +97,7 @@ async def batch_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     batch_mode = False
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    global 
+    global batch_mode, current_batch, current_batch_code
     batch_mode = False
     current_batch_code = None
     current_batch.clear()
