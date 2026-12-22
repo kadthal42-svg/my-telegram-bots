@@ -82,7 +82,8 @@ async def batch_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     current_batch_code = make_id()
     total = get_total()
     await update.message.reply_text(f"Multiple pettu! Aipoyaka /done kottu!\nIppati varaku motham files: {total}\nBatch ID: {current_batch_code}")
-    global batch_mode
+    async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    global batch_mode, current_batch, current_batch_code
     if not current_batch:
         batch_mode = False
         await update.message.reply_text("Emi pettaledhu!")
