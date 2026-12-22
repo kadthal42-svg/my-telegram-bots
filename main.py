@@ -73,19 +73,21 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Link expired!")
 
 async def batch_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    global batch_mode
+    global batch_mode, current_batch, current_batch_code
+    if batch_mode:
+        await update.message.reply_text("Batch already nadusthondhi...")
+        return
     batch_mode = True
-    current_batch.clear()
+    current_batch = []
+    current_batch_code = make_id()
     total = get_total()
-    await update.message.reply_text(f"Multiple pettu! Aipoyaka /done kottu!\nIppati varaku motham: {total} files")
-
-async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(f"Multiple pettu! Aipoyaka /done kottu!\nIppati varaku motham files: {total}\nBatch ID: {current_batch_code}")
     global batch_mode
     if not current_batch:
         batch_mode = False
         await update.message.reply_text("Emi pettaledhu!")
         return
-    sid = make_id()
+    sid = current_batch_code
     save_batch(sid, current_batch.copy())
     batch_count = len(current_batch)
     total = get_total()
@@ -95,8 +97,9 @@ async def done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     batch_mode = False
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    global batch_mode
+    global 
     batch_mode = False
+    current_batch_code = None
     current_batch.clear()
     await update.message.reply_text("Cancel!")
 
